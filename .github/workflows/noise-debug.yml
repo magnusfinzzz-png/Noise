@@ -3,7 +3,7 @@ name: NOISE debug APK (Discord disabled)
 on:
   workflow_dispatch:
   push:
-    branches: [noise/discord-isolation]
+    branches: [noise/phase6.1-ci]
 
 jobs:
   assemble-debug:
