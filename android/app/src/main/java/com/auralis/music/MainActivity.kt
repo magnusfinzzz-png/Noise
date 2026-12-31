@@ -115,7 +115,9 @@ class MainActivity : ComponentActivity() {
         launchHeaderRevealed = recreatingInProcess
         if (!recreatingInProcess) showFastLaunch(waitForSystemSplash = savedInstanceState == null)
         else launchTouchGate.splashRemoved()
-        DiscordSocialSdkInit.setEngineActivity(this)
+        if (com.auralis.music.BuildConfig.DISCORD_ENABLED) {
+            DiscordSocialSdkInit.setEngineActivity(this)
+        }
         liveNavDestination.value = extractNavDestination(intent)
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         enableEdgeToEdge()

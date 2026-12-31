@@ -1,0 +1,110 @@
+name: NOISE debug APK (Discord disabled)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [noise/discord-isolation]
+
+jobs:
+  assemble-debug:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept licenses and install packages
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null || true
+          sdkmanager --install \
+            "platforms;android-35" \
+            "build-tools;35.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+          # Verify critical components exist
+          test -d "$ANDROID_SDK_ROOT/platforms/android-35"
+          test -d "$ANDROID_SDK_ROOT/ndk/27.2.12479018"
+          test -d "$ANDROID_SDK_ROOT/cmake/3.22.1"
+          test -x "$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt"
+          echo "SDK packages verified"
+
+      - name: Gradle memory and SDK config
+        run: |
+          # ubuntu-latest ~7GB RAM; leave headroom for NDK/CMake
+          {
+            echo "org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8"
+            echo "org.gradle.parallel=false"
+            echo "org.gradle.workers.max=2"
+            echo "org.gradle.daemon=false"
+          } >> gradle.properties
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > local.properties
+          cat gradle.properties
+
+      - name: Assemble debug (Discord OFF)
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug -Pnoise.discord=false --no-daemon --stacktrace 2>&1 | tee gradle-assemble.log
+          # pipefail ensures Gradle failure fails the step
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          APK=$(find android/app/build/outputs/apk/debug -name "*.apk" -type f | head -1)
+          if [ -z "$APK" ] || [ ! -s "$APK" ]; then
+            echo "FAIL: debug APK missing or empty"
+            exit 1
+          fi
+          echo "APK=$APK"
+          ls -la "$APK"
+          AAPT="$ANDROID_SDK_ROOT/build-tools/35.0.0/aapt"
+          "$AAPT" dump badging "$APK" | tee apk-badging.txt | head -30
+
+          echo "--- native libs ---"
+          unzip -l "$APK" | grep -E '\.so$' | tee apk-native-libs.txt || true
+
+          if unzip -l "$APK" | grep -q 'libdiscord_partner_sdk'; then
+            echo "FAIL: libdiscord_partner_sdk.so present in Discord-disabled build"
+            exit 1
+          fi
+          echo "OK: no libdiscord_partner_sdk.so"
+
+          # Stage / mixer must be present for at least one ABI
+          if ! unzip -l "$APK" | grep -q 'libauralis_stage\.so'; then
+            echo "FAIL: libauralis_stage.so missing"
+            exit 1
+          fi
+          if ! unzip -l "$APK" | grep -q 'libauralis_mixer\.so'; then
+            echo "FAIL: libauralis_mixer.so missing"
+            exit 1
+          fi
+          echo "OK: libauralis_stage.so and libauralis_mixer.so present"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: noise-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: noise-debug-logs
+          path: |
+            gradle-assemble.log
+            apk-badging.txt
+            apk-native-libs.txt
+          if-no-files-found: ignore

@@ -11,8 +11,14 @@ object DiscordSocialClient {
 
     data class UserProfile(val username: String, val avatarUrl: String)
 
+    private val sdkAvailable: Boolean =
+        com.auralis.music.BuildConfig.DISCORD_ENABLED && runCatching {
+            System.loadLibrary("auralis_discord_bridge")
+            true
+        }.getOrDefault(false)
+
     init {
-        System.loadLibrary("auralis_discord_bridge")
+        // Library load attempted only when Discord is enabled at build time.
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -24,6 +30,7 @@ object DiscordSocialClient {
     @Volatile private var tokenStore: DiscordOAuthTokenStore? = null
 
     fun initialize(context: Context): Boolean {
+        if (!sdkAvailable) return false
         if (!nativeInitialize(APPLICATION_ID)) return false
         val store = tokenStore ?: DiscordOAuthTokenStore(context.applicationContext).also { tokenStore = it }
         store.load()?.let { tokens ->
@@ -32,26 +39,33 @@ object DiscordSocialClient {
         return true
     }
 
-    fun updatePresence(p: DiscordPresence) = nativeUpdatePresence(
+    fun updatePresence(p: DiscordPresence) {
+        if (!sdkAvailable) return
+        nativeUpdatePresence(
         p.name, p.details, p.state, p.largeImage, p.largeText, p.smallImage, p.smallText,
         p.activityType, p.isPlaying, p.positionMs, p.durationMs, p.showWhenPaused, p.listenUrl
-    )
+        )
+    }
 
     /** [status] is a discordpp::StatusType: 0 Online, 3 Idle, 4 Do Not Disturb, 5 Invisible. */
-    fun setOnlineStatus(status: Int) = nativeSetOnlineStatus(status)
+    fun setOnlineStatus(status: Int) { if (!sdkAvailable) return; nativeSetOnlineStatus(status) }
 
     fun authorize(onResult: (Boolean, String, String) -> Unit) {
+        if (!sdkAvailable) {
+            onResult(false, "", "Discord SDK disabled in this build")
+            return
+        }
         authorizationListener = onResult
         nativeAuthorize()
     }
 
-    fun clearPresence() = nativeClearPresence()
+    fun clearPresence() { if (!sdkAvailable) return; nativeClearPresence() }
 
     fun forgetAuthorization() {
         tokenStore?.clear()
     }
 
-    fun pumpCallbacks() = nativePumpCallbacks()
+    fun pumpCallbacks() { if (!sdkAvailable) return; nativePumpCallbacks() }
 
     @JvmStatic
     fun onAuthorizationResult(success: Boolean, username: String, detail: String) {

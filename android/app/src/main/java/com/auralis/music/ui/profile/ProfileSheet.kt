@@ -208,13 +208,15 @@ fun ProfileSheet(
         }
         item(key = "profile_integrations", contentType = "group") {
             SettingsGroup(str(R.string.account_ui_integrations)) {
-                SettingsNavRow(
-                    androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.ic_discord),
-                    str(R.string.account_ui_discord_presence),
-                    str(if (discord.isLoggedIn && discord.enableRichPresence)
-                        R.string.account_ui_discord_sharing else R.string.connect_rich_presence_display_song_activ),
-                    destination = subPagePush
-                ) { isDiscordIntegrationOpen = true }
+                if (com.auralis.music.BuildConfig.DISCORD_ENABLED) {
+                    SettingsNavRow(
+                        androidx.compose.ui.graphics.vector.ImageVector.vectorResource(R.drawable.ic_discord),
+                        str(R.string.account_ui_discord_presence),
+                        str(if (discord.isLoggedIn && discord.enableRichPresence)
+                            R.string.account_ui_discord_sharing else R.string.connect_rich_presence_display_song_activ),
+                        destination = subPagePush
+                    ) { isDiscordIntegrationOpen = true }
+                }
                 SettingsNavRow(
                     Icons.Default.PlayArrow,
                     str(R.string.youtube_account),

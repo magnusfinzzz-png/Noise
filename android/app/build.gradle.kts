@@ -31,6 +31,11 @@ fun getEnv(key: String, default: String = ""): String {
     return System.getenv(key) ?: envProperties.getProperty(key)?.trim() ?: default
 }
 
+// NOISE: Discord Social SDK isolation. Default ON (upstream behavior).
+// Disable with: ./gradlew :app:assembleDebug -Pnoise.discord=false
+val enableDiscord: Boolean =
+    (findProperty("noise.discord") as String?)?.equals("false", ignoreCase = true) != true
+
 android {
     namespace = "com.auralis.music"
     compileSdk = 35
@@ -42,10 +47,16 @@ android {
         targetSdk = 35
         versionCode = 15
         versionName = "1.1.4.6"
+        buildConfigField("boolean", "DISCORD_ENABLED", enableDiscord.toString())
         testInstrumentationRunner = if (providers.gradleProperty("motionArtworkTests").isPresent)
             "com.auralis.music.MotionArtworkTestRunner" else "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
+        }
+        externalNativeBuild {
+            cmake {
+                arguments += listOf("-DNOISE_ENABLE_DISCORD=${if (enableDiscord) "ON" else "OFF"}")
+            }
         }
 
         val webClientId = getEnv("GOOGLE_WEB_CLIENT_ID", "30030184374-pe7h8deq7qp2josb62junld16udgnnin.apps.googleusercontent.com")
@@ -160,6 +171,12 @@ android {
         }
     }
 
+    // When Discord is disabled, compile a minimal stub so MainActivity imports resolve
+    // without proprietary jars. Enabled builds use the real SDK jars only.
+    if (!enableDiscord) {
+        sourceSets.getByName("main").java.srcDir("src/discordStub/java")
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -214,7 +231,10 @@ dependencies {
 
     // Discord's official Android Social SDK. Its Prefab package supplies the native
     // rich-presence client used by DiscordSocialClient.
-    implementation(files("libs/discord_partner_sdk.jar", "libs/libwebrtc.jar"))
+    // Discord's official Android Social SDK. Optional for NOISE builds (-Pnoise.discord=false).
+    if (enableDiscord) {
+        implementation(files("libs/discord_partner_sdk.jar", "libs/libwebrtc.jar"))
+    }
 
     // Room Database
     implementation(libs.androidx.room.runtime)
