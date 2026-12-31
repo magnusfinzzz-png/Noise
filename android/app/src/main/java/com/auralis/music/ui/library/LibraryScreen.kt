@@ -2620,66 +2620,33 @@ private fun PlaylistDetailView(
                         Spacer(modifier = Modifier.height(20.dp))
 
                         // ========================================================
-                        // 3. ACTION BUTTONS ROW
-                        // ========================================================
                         val onAccentColor = if (heroGlass != null) com.auralis.music.ui.glass.glassContentColor(heroGlass.isDark) else MaterialTheme.colorScheme.onPrimary
                         val roundFill: Modifier = if (heroGlass != null) {
                             Modifier.liquidGlass(heroGlass, CircleShape, tint = com.auralis.music.ui.glass.glassBarTint(heroGlass.isDark))
                         } else Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        val roundTint = if (heroGlass != null) onAccentColor else MaterialTheme.colorScheme.onSurface
+val playFill: Modifier = if (heroGlass != null) {
+                            Modifier.liquidGlass(
+                                heroGlass,
+                                RoundedCornerShape(26.dp),
+                                tint = LIME_TEXT.copy(alpha = if (heroGlass.isDark) .34f else .24f)
+                            )
+                        } else Modifier.clip(RoundedCornerShape(26.dp)).background(LIME_TEXT)
+                                                val roundTint = if (heroGlass != null) onAccentColor else MaterialTheme.colorScheme.onSurface
                         val shuffleControl = com.auralis.music.ui.player.LocalShuffleControl.current
                         val shuffleLitFill: Modifier = if (heroGlass != null) {
                             Modifier.liquidGlass(heroGlass, CircleShape, tint = LIME_TEXT.copy(alpha = if (heroGlass.isDark) .34f else .24f))
                         } else Modifier.clip(CircleShape).background(LIME_TEXT.copy(alpha = .22f))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(52.dp)
-                                    .then(
-                                        if (heroGlass != null) Modifier.liquidGlass(
-                                            heroGlass, RoundedCornerShape(26.dp),
-                                            tint = LIME_TEXT.copy(alpha = if (heroGlass.isDark) .34f else .24f)
-                                        )
-                                        else Modifier.clip(RoundedCornerShape(26.dp)).background(LIME_TEXT)
-                                    )
-                                    .tactileBounce(scaleDown = 0.95f) {
-                                        if (displayedTracks.isNotEmpty()) {
-                                            val start = shuffleControl?.startIndex(displayedTracks) ?: 0
-                                            onPlayTrack(displayedTracks[start], displayedTracks)
-                                        }
-                                    },
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(Icons.Default.PlayArrow, null, tint = onAccentColor, modifier = Modifier.size(24.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(str(R.string.play), color = onAccentColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                            }
-                            // The device-wide shuffle switch (lit with a dot while on, like Spotify).
-                            val shuffleOn = shuffleControl?.isOn == true
-                            Box(
-                                modifier = Modifier.size(52.dp)
-                                    .then(if (shuffleOn) shuffleLitFill else roundFill)
-                                    .tactileBounce(scaleDown = 0.90f) { shuffleControl?.toggle?.invoke() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.Shuffle, str(R.string.shuffle), tint = if (shuffleOn) LIME_TEXT else roundTint, modifier = Modifier.size(22.dp))
-                                if (shuffleOn) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).size(4.dp).background(LIME_TEXT, CircleShape))
-                            }
-                            Box(
-                                modifier = Modifier.size(52.dp).then(roundFill).tactileBounce(scaleDown = 0.90f) { showOptionsMenu = true },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.MoreVert, str(R.string.playlist_options), tint = roundTint, modifier = Modifier.size(22.dp))
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(20.dp))
+                        // 3. ACTION BUTTONS ROW
+                        PlaylistPrimaryActions(
+                            displayedTracks = displayedTracks,
+                            onPlayTrack = onPlayTrack,
+                            onAccentColor = onAccentColor,
+                            roundFill = roundFill,
+                            playFill = playFill,
+                            roundTint = roundTint,
+                            shuffleLitFill = shuffleLitFill,
+                            onShowOptionsMenu = { showOptionsMenu = true }
+                        )
                         }
                         }
 
@@ -4657,4 +4624,68 @@ private fun LibraryArtistRow(artist: com.auralis.music.domain.model.SavedArtist,
         Text(artist.name, color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.SemiBold,
             fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
+}
+
+
+@Composable
+private fun PlaylistPrimaryActions(
+    displayedTracks: List<Track>,
+    onPlayTrack: (Track, List<Track>) -> Unit,
+    onAccentColor: androidx.compose.ui.graphics.Color,
+    roundFill: Modifier,
+    playFill: Modifier,
+    roundTint: androidx.compose.ui.graphics.Color,
+    shuffleLitFill: Modifier,
+    onShowOptionsMenu: () -> Unit
+) {
+    val shuffleControl = com.auralis.music.ui.player.LocalShuffleControl.current
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .height(52.dp)
+                .then(playFill)
+                .tactileBounce(scaleDown = 0.95f) {
+                    if (displayedTracks.isNotEmpty()) {
+                        val start = shuffleControl?.startIndex(displayedTracks) ?: 0
+                        onPlayTrack(displayedTracks[start], displayedTracks)
+                    }
+                },
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.PlayArrow, null, tint = onAccentColor, modifier = Modifier.size(24.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(str(R.string.play), color = onAccentColor, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        }
+
+        val shuffleOn = shuffleControl?.isOn == true
+        Box(
+            modifier = Modifier.size(52.dp)
+                .then(if (shuffleOn) shuffleLitFill else roundFill)
+                .tactileBounce(scaleDown = 0.90f) { shuffleControl?.toggle?.invoke() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.Shuffle, str(R.string.shuffle), tint = if (shuffleOn) LIME_TEXT else roundTint, modifier = Modifier.size(22.dp))
+            if (shuffleOn) {
+                Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).size(4.dp).background(LIME_TEXT, CircleShape))
+            }
+        }
+
+        Box(
+            modifier = Modifier.size(52.dp)
+                .then(roundFill)
+                .tactileBounce(scaleDown = 0.90f) { onShowOptionsMenu() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.MoreVert, str(R.string.playlist_options), tint = roundTint, modifier = Modifier.size(22.dp))
+        }
+    }
+
+    Spacer(modifier = Modifier.height(20.dp))
 }
