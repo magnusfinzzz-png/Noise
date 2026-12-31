@@ -684,7 +684,7 @@ fun AuralisApp(
         }
     }
 
-    if (showWelcomeScreen || wantsWelcome || onboardingStep == com.auralis.music.domain.onboarding.OnboardingFlow.Step.TOUR) {
+    if (onboardingStep == com.auralis.music.domain.onboarding.OnboardingFlow.Step.TOUR) {
         Box(Modifier.fillMaxSize().background(MaterialTheme.dynamicBackground)) {
             if (onboardingStep == com.auralis.music.domain.onboarding.OnboardingFlow.Step.TOUR) {
                 // Keep the incoming tour mounted while sign-in fades away, so its logo
@@ -695,7 +695,7 @@ fun AuralisApp(
                     }
                 }
             }
-            if (showWelcomeScreen || wantsWelcome) {
+            if (false) {
                 val authVM = obtainAuthViewModel()
                 androidx.compose.animation.AnimatedVisibility(
                     visible = !isAppUnlocked,
