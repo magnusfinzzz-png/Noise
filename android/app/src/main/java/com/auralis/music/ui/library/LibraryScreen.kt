@@ -1917,6 +1917,32 @@ internal data class PlaylistTrackItem(
     val track: Track
 )
 
+internal fun buildDisplayedPlaylistItems(
+    isCustomSort: Boolean,
+    localItems: List<PlaylistTrackItem>,
+    sortOption: PlaylistSortOption,
+    validPlaylistTracks: List<Track>,
+    searchQuery: String
+): List<PlaylistTrackItem> {
+    if (isCustomSort && localItems.isNotEmpty()) return localItems
+
+    val sortedTracks = when (sortOption) {
+        PlaylistSortOption.CUSTOM -> validPlaylistTracks
+        PlaylistSortOption.NEWEST -> validPlaylistTracks.reversed()
+        PlaylistSortOption.OLDEST -> validPlaylistTracks
+        PlaylistSortOption.ALPHABETICAL -> validPlaylistTracks.sortedBy { it.title.lowercase() }
+        PlaylistSortOption.BY_ARTIST -> validPlaylistTracks.sortedBy { it.artist.lowercase() }
+    }
+    val filtered = if (searchQuery.isBlank()) sortedTracks else sortedTracks.filter {
+        it.title.contains(searchQuery, ignoreCase = true) ||
+            it.artist.contains(searchQuery, ignoreCase = true)
+    }
+    return filtered.mapIndexed { index, track ->
+        PlaylistTrackItem(instanceId = "${track.id}_$index", track = track)
+    }
+}
+
+
 @Composable
 private fun PlaylistDetailView(
     playlist: Playlist,
@@ -2197,31 +2223,9 @@ private fun PlaylistDetailView(
         }
     }
 
-    val displayedItems: List<PlaylistTrackItem> = remember(isCustomSort, localItems.size, sortOption, validPlaylistTracks, searchQuery) {
-        if (isCustomSort && localItems.isNotEmpty()) {
-            localItems
-        } else {
-            val sortedTracks = when (sortOption) {
-                PlaylistSortOption.CUSTOM -> validPlaylistTracks
-                PlaylistSortOption.NEWEST -> validPlaylistTracks.reversed()
-                PlaylistSortOption.OLDEST -> validPlaylistTracks
-                PlaylistSortOption.ALPHABETICAL -> validPlaylistTracks.sortedBy { it.title.lowercase() }
-                PlaylistSortOption.BY_ARTIST -> validPlaylistTracks.sortedBy { it.artist.lowercase() }
-            }
-            val searchFiltered = if (searchQuery.isBlank()) {
-                sortedTracks
-            } else {
-                sortedTracks.filter {
-                    it.title.contains(searchQuery, ignoreCase = true) ||
-                    it.artist.contains(searchQuery, ignoreCase = true)
-                }
-            }
-            searchFiltered.mapIndexed { index, track ->
-                PlaylistTrackItem(instanceId = "${track.id}_$index", track = track)
-            }
-        }
+    val displayedItems = remember(isCustomSort, localItems.size, sortOption, validPlaylistTracks, searchQuery) {
+        buildDisplayedPlaylistItems(isCustomSort, localItems, sortOption, validPlaylistTracks, searchQuery)
     }
-
     val displayedTracks = remember(displayedItems) { displayedItems.map { it.track } }
     val onPlayTrackWithList: (Track) -> Unit = remember(displayedTracks) {
         { track -> onPlayTrack(track, displayedTracks) }
